@@ -24,8 +24,9 @@ before(async () => {
   Object.assign(process.env, { RITO_PAINEL_PASTA: painel, RITO_LANDING_PASTA: landing });
   const { servirEstatico } = await import('../src/estatico.js');
   servidor = http.createServer(async (req, res) => {
-    const caminho = new URL(req.url, 'http://local').pathname.replace(/\/+$/, '') || '/';
-    if (!(await servirEstatico(req, res, caminho))) { res.writeHead(404); res.end('404'); }
+    const url = new URL(req.url, 'http://local');
+    const caminho = url.pathname.replace(/\/+$/, '') || '/';
+    if (!(await servirEstatico(req, res, caminho, url))) { res.writeHead(404); res.end('404'); }
   });
   await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${servidor.address().port}`;
@@ -55,6 +56,8 @@ test('painel: arquivos, tela pelo index.html e cache certo', async () => {
   assert.equal(inicio.corpo, '<div id="root"></div>');
   assert.equal(inicio.cab['cache-control'], 'no-cache');
   assert.equal(inicio.cab['x-frame-options'], 'DENY');
+  assert.match(inicio.cab['permissions-policy'], /microphone=\(self\)/, 'o painel grava áudio do WhatsApp');
+  assert.match(inicio.cab['permissions-policy'], /camera=\(\)/);
   assert.equal((await pegar('/clientes')).corpo, '<div id="root"></div>', 'tela sem arquivo cai no index.html');
   const js = await pegar('/assets/app-abc123.js');
   assert.equal(js.status, 200);
@@ -71,7 +74,11 @@ test('painel: arquivos, tela pelo index.html e cache certo', async () => {
 
 test('site do escritório em /landing/', async () => {
   assert.equal((await pegar('/landing/')).corpo, '<html>site</html>');
-  assert.equal((await pegar('/landing')).corpo, '<html>site</html>');
+  const semBarra = await pegar('/landing?conta=3');
+  assert.equal(semBarra.status, 301, 'sem a barra, os endereços relativos do site quebram');
+  assert.equal(semBarra.cab.location, '/landing/?conta=3');
+  assert.equal((await pegar('/landing/?conta=3')).corpo, '<html>site</html>');
+  assert.match((await pegar('/landing/')).cab['permissions-policy'], /microphone=\(\)/, 'o site não usa microfone');
   assert.equal((await pegar('/landing/index.html')).status, 200);
 });
 

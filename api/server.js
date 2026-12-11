@@ -193,7 +193,7 @@ export async function tratar(req, res) {
     if (req.method === 'GET' && caminho === '/whatsapp' && hudPermitido(req)) return enviarHud(res, 'whatsapp.html');
     if (req.method === 'GET' && caminho === '/editor' && hudPermitido(req)) return enviarHud(res, 'editor.html');
     // painel e site servidos pela própria API (Docker/Easypanel: RITO_PAINEL_PASTA e RITO_LANDING_PASTA, src/estatico.js)
-    if (!caminho.startsWith('/api/') && await servirEstatico(req, res, caminho)) return;
+    if (!caminho.startsWith('/api/') && await servirEstatico(req, res, caminho, url)) return;
     if (!caminho.startsWith('/api/')) return enviar(res, 404, { erro: 'Rota não encontrada.' });
     // saúde de verdade: o balanceador tira do ar a instância que não alcança o banco (antes respondia ok sem banco)
     if (caminho === '/api/saude' && req.method === 'GET') {

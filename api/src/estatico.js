@@ -37,9 +37,13 @@ async function ehArquivo(f) {
   try { return (await fs.promises.stat(f)).isFile(); } catch { return false; }
 }
 
-function mandar(req, res, arquivo, cacheLongo) {
+// o painel grava áudio para o WhatsApp (MidiaWhatsapp.tsx): o microfone fica liberado só para a própria origem
+const POLITICA_PAINEL = 'camera=(), microphone=(self), geolocation=(), payment=()';
+
+function mandar(req, res, arquivo, cacheLongo, doPainel = false) {
   const cab = {
     ...cabecalhosSeguranca(),
+    ...(doPainel ? { 'Permissions-Policy': POLITICA_PAINEL } : {}),
     'Content-Type': TIPOS[path.extname(arquivo).toLowerCase()] || 'application/octet-stream',
     'Cache-Control': cacheLongo ? 'public, max-age=31536000, immutable' : 'no-cache',
   };
@@ -50,13 +54,19 @@ function mandar(req, res, arquivo, cacheLongo) {
   });
 }
 
-// devolve true se respondeu
-export async function servirEstatico(req, res, caminho) {
+// devolve true se respondeu. caminho: sem a barra do fim (server.js); url: o endereço como veio (para /landing sem barra)
+export async function servirEstatico(req, res, caminho, url = null) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
   if (caminho === '/api' || caminho.startsWith('/api/')) return false;
 
   const landing = pasta(process.env.RITO_LANDING_PASTA);
   if (landing && (caminho === '/landing' || caminho.startsWith('/landing/'))) {
+    // /landing sem a barra: os endereços relativos do site (estilo.css, pagina.js, fotos/) iriam para a raiz
+    if (url && url.pathname === '/landing') {
+      res.writeHead(301, { ...cabecalhosSeguranca(), Location: `/landing/${url.search}` });
+      res.end();
+      return true;
+    }
     const rel = caminho.slice('/landing'.length).replace(/^\/+/, '') || 'index.html';
     const f = arquivoDentro(landing, rel);
     if (f && await ehArquivo(f)) { await mandar(req, res, f, false); return true; }
@@ -70,12 +80,12 @@ export async function servirEstatico(req, res, caminho) {
   if (rel) {
     const f = arquivoDentro(painel, rel);
     if (!f) return false;
-    if (await ehArquivo(f)) { await mandar(req, res, f, rel.startsWith('assets/')); return true; }
+    if (await ehArquivo(f)) { await mandar(req, res, f, rel.startsWith('assets/'), true); return true; }
     // arquivo que não existe (com extensão) é 404 de verdade; só caminho "de tela" cai no index.html
     if (path.extname(rel)) return false;
   }
   const index = path.join(painel, 'index.html');
   if (!(await ehArquivo(index))) return false;
-  await mandar(req, res, index, false);
+  await mandar(req, res, index, false, true);
   return true;
 }
