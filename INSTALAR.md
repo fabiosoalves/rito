@@ -8,7 +8,7 @@ Leva uns 30 minutos para quem já mexeu num servidor Linux. Os exemplos usam Ubu
 
 ## O que você precisa
 
-- **Um servidor Linux** (VPS de qualquer provedor). Sem IA local, 2 GB de memória bastam. Com a IA rodando no próprio
+- **Um servidor Linux** (VPS de qualquer provedor, ou o computador do escritório com a [Opção B](#opção-b-no-computador-do-escritório-com-cloudflare-tunnel)). Sem IA local, 2 GB de memória bastam. Com a IA rodando no próprio
   servidor (Ollama), comece com 8 GB.
 - **Um domínio** com um endereço apontando para o IP do servidor (registro `A` de `painel.seuescritorio.com.br`).
 - **Node.js 24+** e **PostgreSQL 15+**. O banco pode ser no próprio servidor ou gerenciado (Supabase, Neon, RDS).
@@ -147,6 +147,80 @@ painel.seuescritorio.com.br {
 ```sh
 sudo systemctl reload caddy
 ```
+
+### Opção B: no computador do escritório, com Cloudflare Tunnel
+
+Sem VPS e sem abrir porta no roteador: o Cloudflare dá o endereço com HTTPS e leva os acessos até o computador do
+escritório. Siga os passos 1 a 5 normalmente (num computador com Linux) e troque o passo 6 por este.
+
+Precisa de:
+
+- **Conta grátis no Cloudflare** com o seu domínio nele.
+- **PostgreSQL de verdade** (passo 2). O `npm run banco-local` é só para teste.
+- **Computador sempre ligado.** Desligado, ficam fora do ar o painel, o site do escritório e o WhatsApp. Para 24 horas
+  sem depender do computador, use a VPS (passo 6 acima).
+
+1. No Caddy, o painel fica só no próprio computador, sem HTTPS (o HTTPS é do Cloudflare). Troque o
+   `/etc/caddy/Caddyfile` por:
+
+```caddy
+{
+	servers {
+		trusted_proxies static 127.0.0.1/32 ::1/128
+	}
+}
+
+http://:8080 {
+	bind 127.0.0.1
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	handle_path /landing/* {
+		root * /opt/rito/app/landing
+		file_server
+	}
+
+	handle {
+		root * /opt/rito/app/painel/dist
+		try_files {path} /index.html
+		file_server
+	}
+}
+```
+
+```sh
+sudo systemctl reload caddy
+```
+
+2. No `/opt/rito/app/api/.env`, troque `TRUST_PROXY=1` por `TRUST_PROXY=2` (o Cloudflare e o Caddy ficam na frente
+   da API) e reinicie: `sudo systemctl restart rito`.
+
+3. Instale o `cloudflared`:
+
+```sh
+curl -L -o cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+sudo dpkg -i cloudflared.deb
+```
+
+4. No painel do Cloudflare, abra **Zero Trust › Networks › Tunnels › Create a tunnel**, escolha **Cloudflared** e dê
+   um nome (ex.: `rito`). A tela mostra um comando com o token. Rode no computador:
+
+```sh
+sudo cloudflared service install SEU_TOKEN
+```
+
+5. Ainda no tunnel, cadastre o endereço público: `painel.seuescritorio.com.br`, tipo **HTTP**, URL `localhost:8080`.
+
+Pronto: `https://painel.seuescritorio.com.br` abre o painel. O `cloudflared` sobe sozinho junto com o computador.
 
 ## 7. Crie o escritório
 
