@@ -71,6 +71,7 @@ HTTPS, siga o **[INSTALAR.md](./INSTALAR.md)**.
 
 ## Atualizações
 
+- **11/12/2026 · Instalação no servidor sobe de primeira e aviso claro no WhatsApp não oficial.** O `INSTALAR.md` agora cria o usuário do banco com `BYPASSRLS` (sem ele a API recusava as migrações na primeira subida), protege o `.env`, liga o modo produção com `RITO_URL_PUBLICA` e põe cabeçalhos de segurança no Caddy. No painel, os provedores de WhatsApp não oficiais avisam que o número pode ser bloqueado, recomendam a API oficial da Meta e deixam claro que o Rito não se responsabiliza pelo uso indevido do WhatsApp. Feito por [@mongarde_](https://x.com/mongarde_).
 - **10/12/2026 · Melhorias de leitura, celular e site do escritório.** Corrige contraste da bolha de resposta do WhatsApp no modo noturno, sobreposição do cartão de audiências do Radar no celular, acessibilidade do modal da Agenda e preservação de `?conta=` na política de privacidade da landing. Feito por [@lucashfelix47](https://x.com/lucashfelix47).
 - **10/12/2026 · Assistente Virtual no WhatsApp.** Atende quem ainda não é cliente: lê e entende cada mensagem antes de
   responder, nunca pergunta o que a pessoa já contou, pede os documentos do caso, classifica o contato e marca a reunião

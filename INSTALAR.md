@@ -31,14 +31,16 @@ o `rito_app`, que o usuário dono do banco assume a cada conexão:
 
 ```sh
 sudo -u postgres psql <<'SQL'
-CREATE USER rito WITH PASSWORD 'troque-por-uma-senha-forte';
+CREATE USER rito WITH PASSWORD 'troque-por-uma-senha-forte' BYPASSRLS;
 CREATE DATABASE rito OWNER rito;
 CREATE ROLE rito_app NOLOGIN;
 GRANT rito_app TO rito;
 SQL
 ```
 
-As tabelas e as permissões do `rito_app` são criadas sozinhas quando a API sobe.
+As tabelas e as permissões do `rito_app` são criadas sozinhas quando a API sobe. O `BYPASSRLS` do `rito` serve só
+para essas migrações: no dia a dia a API troca para o `rito_app`, que não tem esse poder. Sem ele, a API recusa as
+migrações e não sobe.
 
 > **Banco gerenciado (Supabase, Neon…)?** Rode só as duas últimas linhas no editor SQL do provedor, trocando `rito` pelo
 > usuário da conexão, e use o endereço de conexão que ele fornece.
@@ -50,6 +52,7 @@ sudo -u rito git clone https://github.com/matheusmongarde/rito.git /opt/rito/app
 cd /opt/rito/app/api
 sudo -u rito npm ci
 sudo -u rito cp .env.example .env
+sudo -u rito chmod 600 .env     # o .env guarda a senha do banco e as chaves: só o usuário rito lê
 sudo -u rito nano .env
 ```
 
@@ -62,6 +65,8 @@ HOST=127.0.0.1
 PORT=3000
 COOKIE_SECURE=1
 TRUST_PROXY=1
+# endereço do painel com https: o webhook da Meta e o Rito Coletor usam esse endereço
+RITO_URL_PUBLICA=https://painel.seuescritorio.com.br
 # chaves geradas com: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 RITO_CHAVE_SEGREDOS=
 RITO_CHAVE_BACKUP=
@@ -95,6 +100,8 @@ WorkingDirectory=/opt/rito/app/api
 ExecStart=/usr/bin/node --env-file-if-exists=.env server.js
 Restart=always
 RestartSec=5
+Environment=NODE_ENV=production
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target
@@ -113,6 +120,12 @@ O Caddy serve o painel, manda `/api` para a API e tira o certificado HTTPS sozin
 ```caddy
 painel.seuescritorio.com.br {
 	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
 
 	handle /api/* {
 		reverse_proxy 127.0.0.1:3000

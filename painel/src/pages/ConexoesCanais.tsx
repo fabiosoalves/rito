@@ -426,9 +426,10 @@ export function PaginaConexoesCanais({ embutido = false }: { embutido?: boolean 
                     <p className="text-xs text-neutral-600 mt-0.5">{infoSelecionado.hint}</p>
                   </div>
                   {infoSelecionado.banRisk && (
-                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-[11px] text-amber-800">
+                    <span className="inline-flex max-w-md items-start gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-[11px] text-amber-800">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      Use número de teste ou prefira a API oficial da Meta para volume alto.
+                      Não é a API oficial: o WhatsApp pode bloquear o número. Prefira a API oficial da Meta. O Rito não
+                      se responsabiliza pelo uso indevido do WhatsApp.
                     </span>
                   )}
                 </div>
