@@ -81,3 +81,24 @@ test('assistente do WhatsApp: o escritório A não vê nem usa os advogados do e
   assert.equal(ok.status, 200, JSON.stringify(ok.dados));
   assert.equal(ok.dados.config.areas[0].responsavel_id, a.dados.usuario.id);
 });
+
+test('valor-hora do caso: um id de outro escritório responde como pessoa que não existe', async () => {
+  const a = await req('POST', '/api/auth/entrar', { corpo: { email: 'alice@isolamento-a.test', senha: 'SenhaForte123' } });
+  const b = await req('POST', '/api/auth/entrar', { corpo: { email: 'bruno@isolamento-b.test', senha: 'SenhaForte123' } });
+  assert.equal(a.status, 200, JSON.stringify(a.dados));
+  assert.equal(b.status, 200, JSON.stringify(b.dados));
+  const cli = await req('POST', '/api/clientes', { cookie: a.cookie, corpo: { nome: 'Cliente Exemplo', tipo_pessoa: 'PJ' } });
+  assert.equal(cli.status, 201, JSON.stringify(cli.dados));
+  const caso = await req('POST', '/api/casos', { cookie: a.cookie, corpo: { cliente_id: cli.dados.cliente.id, titulo: 'Caso Exemplo' } });
+  assert.equal(caso.status, 201, JSON.stringify(caso.dados));
+  const k = caso.dados.caso.id;
+  // alguém da própria equipe: responde (sem categoria ainda)
+  const proprio = await req('GET', `/api/casos/${k}/valor-hora?usuario=${a.dados.usuario.id}`, { cookie: a.cookie });
+  assert.equal(proprio.status, 200, JSON.stringify(proprio.dados));
+  // o dono do escritório B: mesma resposta de um id que não existe
+  const deB = await req('GET', `/api/casos/${k}/valor-hora?usuario=${b.dados.usuario.id}`, { cookie: a.cookie });
+  const inexistente = await req('GET', `/api/casos/${k}/valor-hora?usuario=999999`, { cookie: a.cookie });
+  assert.equal(inexistente.status, 400);
+  assert.equal(deB.status, inexistente.status, JSON.stringify(deB.dados));
+  assert.deepEqual(deB.dados, inexistente.dados);
+});
