@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrirBanco, banco as banco_, comConta, conferirPapelDaAplicacao, fecharBanco } from './src/db.js';
+import { abrirBanco, ajustarConexoesDoBancoLocal, banco as banco_, comConta, conferirPapelDaAplicacao, fecharBanco } from './src/db.js';
 import { migrar } from './src/migrar.js';
 import { enviar, lerJson, ErroHttp, cabecalhosSeguranca } from './src/http.js';
 import { verificarLimiteEscritaPublico, verificarLimiteEscritaUsuario } from './src/seguranca-http.js';
@@ -391,6 +391,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // uma promessa esquecida em segundo plano fica registrada, mas não derruba a API
   process.on('unhandledRejection', (e) => console.error('Promessa sem tratamento:', e));
   abrirBanco();
+  await ajustarConexoesDoBancoLocal();
   const aplicadas = await migrar(path.join(PASTA, 'migracoes'));
   if (aplicadas.length) console.log('Migrações aplicadas:', aplicadas.join(', '));
   await conferirPapelDaAplicacao(); // recusa subir se a aplicação passaria por cima da RLS

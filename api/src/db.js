@@ -72,6 +72,17 @@ export async function conferirPapelDaAplicacao() {
     if (process.env.PERMITIR_PAPEL_SEM_RLS === '1') console.warn('AVISO:', msg); else throw new Error(msg);
   }
 }
+// Banco local (npm run banco-local, PGlite) atende uma conexão por vez: com o pool padrão (10), as telas que abrem
+// várias consultas juntas tomam ECONNRESET ("Erro interno"). Sem PG_MAX_CONEXOES no .env, a subida pergunta ao banco
+// quem ele é e, se for o PGlite, usa 1 conexão (o pg-pool lê options.max a cada pedido).
+export async function ajustarConexoesDoBancoLocal() {
+  if (!pool || String(process.env.PG_MAX_CONEXOES ?? '').trim()) return false;
+  const { rows: [r] } = await pool.query('SELECT version() AS v');
+  if (!/PGlite|emscripten/i.test(r?.v || '')) return false;
+  pool.options.max = 1;
+  console.log('Banco local (PGlite): usando 1 conexão.');
+  return true;
+}
 export async function fecharBanco() { if (pool) { const p = pool; pool = null; await p.end(); } }
 
 const contexto = new AsyncLocalStorage();

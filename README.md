@@ -66,11 +66,19 @@ npm start                  # terminal 2: API em http://127.0.0.1:3000
 cd ../painel && npm ci && npm run dev   # terminal 3: painel em http://127.0.0.1:5173
 ```
 
+Antes do `npm start`, preencha no `api/.env` as duas linhas do banco local:
+
+```bash
+DATABASE_URL=postgres://postgres@127.0.0.1:5433/postgres?sslmode=disable
+DB_PAPEL=rito_app
+```
+
 Abra <http://127.0.0.1:5173> e siga o passo a passo para criar o escritório. Para pôr no ar num servidor, com domínio e
 HTTPS, siga o **[INSTALAR.md](./INSTALAR.md)**.
 
 ## Atualizações
 
+- **11/12/2026 · Teste no computador sem "Erro interno".** No banco local (`npm run banco-local`), o Rito agora usa uma conexão só, sozinho, e as telas deixam de dar "Erro interno" quando abrem várias consultas juntas. A instalação rápida também mostra as duas linhas do `.env` para o banco local. Feito por [@mongarde_](https://x.com/mongarde_).
 - **11/12/2026 · Instalação no servidor sobe de primeira e aviso claro no WhatsApp não oficial.** O `INSTALAR.md` agora cria o usuário do banco com `BYPASSRLS` (sem ele a API recusava as migrações na primeira subida), protege o `.env`, liga o modo produção com `RITO_URL_PUBLICA` e põe cabeçalhos de segurança no Caddy. No painel, os provedores de WhatsApp não oficiais avisam que o número pode ser bloqueado, recomendam a API oficial da Meta e deixam claro que o Rito não se responsabiliza pelo uso indevido do WhatsApp. Feito por [@mongarde_](https://x.com/mongarde_), a partir do relato de [marceloceccon](https://github.com/marceloceccon).
 - **10/12/2026 · Melhorias de leitura, celular e site do escritório.** Corrige contraste da bolha de resposta do WhatsApp no modo noturno, sobreposição do cartão de audiências do Radar no celular, acessibilidade do modal da Agenda e preservação de `?conta=` na política de privacidade da landing. Feito por [@lucashfelix47](https://x.com/lucashfelix47).
 - **10/12/2026 · Assistente Virtual no WhatsApp.** Atende quem ainda não é cliente: lê e entende cada mensagem antes de
@@ -200,7 +208,7 @@ Na pasta **`api/`**:
 | --- | --- |
 | `npm start` | Sobe a API (e roda as migrações pendentes). |
 | `npm run banco-local` | Banco de desenvolvimento em arquivo, sem instalar PostgreSQL. |
-| `npm test` | Roda os 307 testes, inclusive a bateria de ataque. |
+| `npm test` | Roda os 310 testes, inclusive a bateria de ataque. |
 | `npm run seed` | Preenche um escritório de exemplo. |
 | `npm run backup` / `npm run restaurar` | Backup cifrado do banco e dos documentos, e a volta dele. |
 | `npm run legislacao` | Baixa a base de legislação usada pelas peças. |
