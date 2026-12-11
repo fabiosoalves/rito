@@ -1,0 +1,17 @@
+# fica fora da imagem: segredos, dados locais, dependências (instaladas no build) e o que não roda no servidor
+.git
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+api/.banco-local
+api/.documentos-privados
+api/.whatsapp-sessoes
+api/.whatsapp-midias
+api/backups
+api/dados
+**/*.ritobkp
+painel/dist
+painel/previas
+marca
+**/.DS_Store

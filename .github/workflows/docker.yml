@@ -1,0 +1,82 @@
+# Imagem Docker do Rito (Dockerfile na raiz, usada no Easypanel): constrói e sobe junto de um PostgreSQL de teste,
+# conferindo que a API migra o banco sozinha (criando o papel rito_app), serve o painel e o site, recusa caminho
+# torto e faz o backup diário. Só lê o repositório; não usa segredo nenhum e não publica a imagem.
+name: Docker
+
+on:
+  pull_request:
+    paths: ['Dockerfile', '.dockerignore', 'api/**', 'painel/**', 'landing/**', '.github/workflows/docker.yml']
+  push:
+    branches: [main]
+    paths: ['Dockerfile', '.dockerignore', 'api/**', 'painel/**', 'landing/**', '.github/workflows/docker.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  imagem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: senha-so-do-teste
+          POSTGRES_DB: rito
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Construir a imagem
+        run: docker build -t rito-teste .
+      - name: Subir o Rito
+        run: |
+          docker run -d --name rito --network host \
+            -e DATABASE_URL=postgres://postgres:senha-so-do-teste@127.0.0.1:5432/rito \
+            -e RITO_URL_PUBLICA=http://127.0.0.1:3000 \
+            -e RITO_CHAVE_SEGREDOS=chave-mestra-so-do-teste-com-mais-de-32-caracteres \
+            -e RITO_CHAVE_BACKUP=chave-de-backup-so-do-teste \
+            -e RITO_BACKUP_DIARIO=00:00 \
+            -e MONITOR=0 \
+            -v rito-dados:/dados \
+            rito-teste
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/api/saude; then echo; break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3000/api/saude
+      - name: Conferir painel, site e caminhos tortos
+        run: |
+          curl -fsS http://127.0.0.1:3000/ | grep -q '<div id="root"'
+          curl -fsS http://127.0.0.1:3000/clientes | grep -q '<div id="root"'
+          curl -fsS http://127.0.0.1:3000/landing/ | grep -qi '<html'
+          curl -fsS http://127.0.0.1:3000/api/auth/estado | grep -q '"primeira_conta":true'
+          # nada de fora das pastas do painel e do site sai pelo endereço
+          for c in '/%2e%2e/%2e%2e/etc/passwd' '/..%2f..%2fetc/passwd' '/landing/..%2f..%2fapi/server.js' '/landing/%2e%2e/%2e%2e/etc/passwd'; do
+            corpo=$(curl -s --path-as-is "http://127.0.0.1:3000$c")
+            echo "$c -> $(printf '%s' "$corpo" | head -c 60)"
+            if printf '%s' "$corpo" | grep -q 'root:\|criarServidor'; then echo "::error::$c vazou arquivo"; exit 1; fi
+          done
+          for c in '/.env' '/api/.env' '/assets/nao-existe.js' '/landing/..%2f..%2fapi/server.js'; do
+            s=$(curl -s -o /dev/null -w '%{http_code}' --path-as-is "http://127.0.0.1:3000$c")
+            echo "$c -> $s"
+            test "$s" = 404
+          done
+      - name: Conferir o backup diário
+        run: |
+          for i in $(seq 1 30); do
+            if docker exec rito sh -c 'ls /dados/backups/*.ritobkp' 2>/dev/null; then exit 0; fi
+            sleep 5
+          done
+          docker logs rito
+          exit 1
+      - name: Registro do contêiner
+        if: always()
+        run: docker logs rito 2>&1 | tail -60

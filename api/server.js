@@ -58,6 +58,8 @@ import { rotasDespesas } from './src/rotas-despesas.js';
 import { rotasCatalogos } from './src/rotas-catalogos.js';
 import { rotasAdmin } from './src/admin.js';
 import { rotasSenhaPublicas, rotasSenhaEquipe } from './src/senha.js';
+import { servirEstatico } from './src/estatico.js';
+import { iniciarBackupDiario, pararBackupDiario } from './src/backup-diario.js';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ORIGENS = new Set(String(process.env.CORS_ORIGENS || '').split(',').map((s) => s.trim()).filter(Boolean));
@@ -190,6 +192,8 @@ export async function tratar(req, res) {
     if (req.method === 'GET' && (caminho === '/' || caminho === '/hud') && hudPermitido(req)) return enviarHud(res);
     if (req.method === 'GET' && caminho === '/whatsapp' && hudPermitido(req)) return enviarHud(res, 'whatsapp.html');
     if (req.method === 'GET' && caminho === '/editor' && hudPermitido(req)) return enviarHud(res, 'editor.html');
+    // painel e site servidos pela própria API (Docker/Easypanel: RITO_PAINEL_PASTA e RITO_LANDING_PASTA, src/estatico.js)
+    if (!caminho.startsWith('/api/') && await servirEstatico(req, res, caminho)) return;
     if (!caminho.startsWith('/api/')) return enviar(res, 404, { erro: 'Rota não encontrada.' });
     // saúde de verdade: o balanceador tira do ar a instância que não alcança o banco (antes respondia ok sem banco)
     if (caminho === '/api/saude' && req.method === 'GET') {
@@ -414,6 +418,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     saindo = true;
     console.log(`${sinal}: encerrando...`);
     pararMonitor();
+    pararBackupDiario();
     servidor.close(() => fecharBanco().finally(() => process.exit(0)));
     servidor.closeIdleConnections();
     setTimeout(() => { console.error('Encerramento demorou; saindo assim mesmo.'); process.exit(1); }, 10000).unref();
@@ -427,4 +432,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   iniciarSecretaria();
   iniciarWebhooks();
   encerrarColetasInterrompidas().catch((e) => console.error('Coletas:', e.message));
+  iniciarBackupDiario();
 }

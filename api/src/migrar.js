@@ -3,10 +3,10 @@
 // sem ser dono, para que a RLS valha para ela.
 import fs from 'node:fs';
 import path from 'node:path';
-import { banco } from './db.js';
+import { conexaoDeMigracao } from './db.js';
 
 export async function migrar(pasta) {
-  const cliente = await banco().connect();
+  const cliente = await conexaoDeMigracao();
   try {
     // migração pode demorar (índice em tabela grande): sem o limite de tempo das consultas da aplicação
     await cliente.query('SET statement_timeout = 0');
@@ -44,6 +44,17 @@ export async function migrar(pasta) {
     // papel da aplicação (DB_PAPEL): lê e grava dados, mas não é dono (não desliga a RLS nem muda a estrutura)
     const app = process.env.DB_PAPEL || '';
     if (app && /^[a-z_][a-z0-9_]{0,62}$/.test(app)) {
+      // instalação nova (ex.: PostgreSQL do Easypanel, sem terminal): o papel da aplicação nasce aqui, sem login e sem
+      // poderes; o usuário da conexão passa a poder assumi-lo (SET ROLE)
+      if (!(await cliente.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [app])).rowCount) {
+        try {
+          await cliente.query(`CREATE ROLE ${app} NOLOGIN`);
+          console.log(`Papel ${app} criado no banco.`);
+        } catch (e) {
+          throw new Error(`O papel ${app} (DB_PAPEL) não existe no banco e não deu para criar: ${e.message}. Crie com  CREATE ROLE ${app} NOLOGIN;  e  GRANT ${app} TO o_usuario_do_banco;`);
+        }
+        await cliente.query(`GRANT ${app} TO CURRENT_USER`).catch(() => {}); // superusuário já pode; os outros precisam
+      }
       await cliente.query(`GRANT USAGE ON SCHEMA public TO ${app}`);
       await cliente.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${app}`);
       await cliente.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${app}`);
