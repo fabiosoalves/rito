@@ -64,7 +64,9 @@ jobs:
             echo "$c -> $(printf '%s' "$corpo" | head -c 60)"
             if printf '%s' "$corpo" | grep -q 'root:\|criarServidor'; then echo "::error::$c vazou arquivo"; exit 1; fi
           done
-          for c in '/.env' '/api/.env' '/assets/nao-existe.js' '/landing/..%2f..%2fapi/server.js'; do
+          # /api/... fica com a API (sem login responde 401); os outros não existem para quem está de fora
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/.env)" = 401
+          for c in '/.env' '/assets/nao-existe.js' '/landing/..%2f..%2fapi/server.js'; do
             s=$(curl -s -o /dev/null -w '%{http_code}' --path-as-is "http://127.0.0.1:3000$c")
             echo "$c -> $s"
             test "$s" = 404
