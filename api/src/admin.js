@@ -1,10 +1,12 @@
 // Escritórios clientes: a tela do administrador da instalação (quem oferece o Rito para vários escritórios, ex.: a
 // Nexium). Lista os escritórios, cria um escritório novo com o responsável e uma senha provisória, e suspende ou
-// reativa o acesso.
+// reativa o acesso. Uma mensagem de WhatsApp que chega a um escritório suspenso (sessão por QR ainda ligada) é ignorada
+// em src/atendimento.js (receber): nada é gravado nem respondido.
 //
-// Quem é administrador: os e-mails em RITO_ADMIN_EMAILS no .env (src/auth.js, ehAdminPlataforma), entrando com o login
-// normal (cookie de sessão; token de API não serve). O cadastro público continua fechado depois do primeiro
-// escritório (sem CADASTRO_ABERTO): os escritórios novos nascem aqui.
+// Quem é administrador: o responsável pelo primeiro escritório da instalação, com o e-mail em RITO_ADMIN_EMAILS no .env
+// (src/auth.js, ehAdminPlataforma), entrando com o login normal (cookie de sessão; token de API não serve).
+// O cadastro público continua fechado depois do primeiro escritório (sem CADASTRO_ABERTO): os escritórios novos nascem
+// aqui.
 //
 // Suspender: contas.ativo = false. O login avisa que o escritório está suspenso, as sessões, os tokens de API, as chaves
 // de integração e os webhooks param de valer (todos conferem contas.ativo), e as rotinas em segundo plano (DataJud,
@@ -36,7 +38,7 @@ const auditar = (u, req, acao, entidadeId, depois) =>
   comConta(u.conta_id, () => registrarAuditoria({ usuario: u, acao, entidade: 'escritorio', entidadeId, depois, req })).catch(() => {});
 
 export async function rotasAdmin(req, caminho, corpo, u) {
-  if (!ehAdminPlataforma(u)) falha(403, 'Só o administrador desta instalação abre a tela de escritórios.');
+  if (!(await ehAdminPlataforma(u))) falha(403, 'Só o administrador desta instalação abre a tela de escritórios.');
   const m = req.method;
   let r;
 

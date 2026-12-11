@@ -78,11 +78,25 @@ function email(v) {
 }
 export const validarEmail = email;
 
-// Administrador da instalação (quem vende e cuida do Rito para vários escritórios, ex.: a Nexium): os e-mails em
-// RITO_ADMIN_EMAILS no .env (separados por vírgula). Ele entra com o login normal da conta dele e ganha a tela
-// "Escritórios clientes". Fica no .env, não no banco: ninguém se promove a administrador pela API. Token de API não conta.
+// Administrador da instalação (quem cuida de vários escritórios, ex.: a Nexium): o RESPONSÁVEL (dono) do PRIMEIRO
+// escritório da instalação, o do passo a passo, desde que o e-mail dele esteja em RITO_ADMIN_EMAILS no .env (separados
+// por vírgula). Ele entra com o login normal e ganha a tela "Escritórios clientes". Só o e-mail não basta: o e-mail de
+// login não é verificado, então alguém de outro escritório poderia trocar o próprio e-mail para um endereço da lista
+// que ainda estivesse livre. Token de API não conta.
 const adminsDaInstalacao = () => new Set(String(process.env.RITO_ADMIN_EMAILS || '').split(',').map(limparEmail).filter(Boolean));
-export const ehAdminPlataforma = (u) => !!u && !u.via_token && adminsDaInstalacao().has(limparEmail(u.email));
+let primeiraConta = null; // o primeiro escritório não muda (escritório não se apaga pela API)
+async function contaDaInstalacao() {
+  if (primeiraConta) return primeiraConta;
+  const id = (await banco().query('SELECT min(id) AS id FROM contas')).rows[0]?.id;
+  if (id) primeiraConta = Number(id);
+  return primeiraConta;
+}
+export async function ehAdminPlataforma(u) {
+  if (!u || u.via_token || u.papel !== 'dono' || !adminsDaInstalacao().has(limparEmail(u.email))) return false;
+  return Number(u.conta_id) === await contaDaInstalacao();
+}
+// marca na pessoa (para a resposta de login e de /api/eu) se ela é a administradora da instalação
+async function comAdmin(u) { u.admin_plataforma = await ehAdminPlataforma(u); return u; }
 
 // ---------- limite de tentativas (memória) ----------
 const tentativas = new Map(); // chave → { n, ate }
@@ -173,7 +187,7 @@ const publico = (u) => ({
   // cargo (src/cargos.js): o painel usa para esconder telas; a API confere de novo em cada requisição
   cargo: u.cargo ? { id: u.cargo.id, nome: u.cargo.nome, cor: u.cargo.cor, nivel: u.cargo.nivel, permissoes: u.cargo.permissoes } : null,
   // administrador da instalação (RITO_ADMIN_EMAILS): o painel mostra "Escritórios clientes"; a API confere de novo
-  plataforma: { admin: ehAdminPlataforma(u) },
+  plataforma: { admin: u.admin_plataforma === true },
 });
 
 const comPerfil = (p, extra) => ({ ...p, usuario: { ...p.usuario, telefone: extra?.telefone || null, foto: extra?.foto || null } });
@@ -222,7 +236,7 @@ export async function rotasAuth(req, res, caminho, corpo) {
       await cliente.query('COMMIT');
     } catch (e) { await cliente.query('ROLLBACK').catch(() => {}); throw e; } finally { cliente.release(); }
     await criarSessao(res, usuario.id, req);
-    return [201, publico(usuario)];
+    return [201, publico(await comAdmin(usuario))];
   }
 
   if (caminho === '/api/auth/entrar' && req.method === 'POST') {
@@ -242,7 +256,7 @@ export async function rotasAuth(req, res, caminho, corpo) {
     limparTentativas(`login-email-ip:${mail}:${ipDe(req)}`);
     await criarSessao(res, u.id, req);
     u.cargo = await (await import('./cargos.js')).cargoDoUsuario(u);
-    return [200, publico(u)];
+    return [200, publico(await comAdmin(u))];
   }
 
   if (caminho === '/api/auth/sair' && req.method === 'POST') {
@@ -258,7 +272,7 @@ export async function rotasAuth(req, res, caminho, corpo) {
 export async function rotasConta(req, caminho, corpo, u) {
   if (caminho === '/api/eu' && req.method === 'GET') {
     const extra = await linha('SELECT telefone, foto FROM usuarios WHERE id = $1', [u.id]);
-    return [200, comPerfil(publico(u), extra)];
+    return [200, comPerfil(publico(await comAdmin(u)), extra)];
   }
 
   // Minha conta: a própria pessoa muda os dados dela. Papel e cargo não (isso é do responsável, em Equipe).
@@ -303,7 +317,7 @@ export async function rotasConta(req, caminho, corpo, u) {
       await query('UPDATE tokens_api SET revogado_em = now() WHERE usuario_id = $1 AND revogado_em IS NULL', [u.id]);
     }
     const extra = await linha('SELECT nome, email, oab, telefone, foto FROM usuarios WHERE id = $1', [u.id]);
-    return [200, comPerfil(publico({ ...u, ...extra, conta_nome: escritorio || u.conta_nome }), extra)];
+    return [200, comPerfil(publico(await comAdmin({ ...u, ...extra, conta_nome: escritorio || u.conta_nome })), extra)];
   }
 
   if (caminho === '/api/equipe' && req.method === 'GET') {
