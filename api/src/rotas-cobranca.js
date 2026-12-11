@@ -62,7 +62,8 @@ async function valorNaTabela(tabelaId, categoriaId, dia) {
 export async function resolverValorHora(casoId, usuarioId, dia = hoje()) {
   const proprio = await linha('SELECT valor_hora_centavos FROM casos_valores_profissional WHERE caso_id = $1 AND usuario_id = $2', [casoId, usuarioId]);
   if (proprio) return { valor_hora_centavos: Number(proprio.valor_hora_centavos), origem: 'profissional_no_caso' };
-  const us = await linha('SELECT categoria_id FROM usuarios WHERE id = $1', [usuarioId]);
+  // usuarios não tem RLS: sem o filtro do escritório, um id de outro escritório respondia diferente de um id que não existe
+  const us = await linha('SELECT categoria_id FROM usuarios WHERE id = $1 AND conta_id = conta_atual()', [usuarioId]);
   if (!us) falha(400, 'Profissional não encontrado na equipe.');
   if (!us.categoria_id) return { valor_hora_centavos: null, origem: 'sem_categoria' };
   const cob = await linha('SELECT tabela_id FROM casos_cobranca WHERE caso_id = $1', [casoId]);
