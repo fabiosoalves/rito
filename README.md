@@ -200,6 +200,18 @@ Na primeira vez que abre, o painel mostra o passo a passo, e a criação da cont
 
 Para ver o sistema cheio de dados de exemplo no computador: `npm run seed`, na pasta `api`.
 
+### Vários escritórios na mesma instalação
+
+Quem oferece o Rito para vários escritórios põe o próprio e-mail em `RITO_ADMIN_EMAILS`, no `api/.env` (vários e-mails
+separados por vírgula), e reinicia a API. Entrando com esse e-mail, o menu **Escritório** ganha **Escritórios clientes**:
+
+- **Novo escritório:** cria o escritório com o advogado responsável e mostra uma senha provisória, que ele troca em
+  **Configurações › Minha conta**.
+- **Suspender** e **Reativar:** com o escritório suspenso ninguém dele entra e as rotinas automáticas param. Nada é
+  apagado.
+
+Deixe `CADASTRO_ABERTO` vazio (ou `0`): assim os escritórios novos nascem só por essa tela.
+
 ## Comandos disponíveis
 
 Na pasta **`api/`**:

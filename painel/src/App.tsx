@@ -36,6 +36,7 @@ import {
   BadgeCheck,
   MessagesSquare,
   HeartHandshake,
+  Building2,
 } from 'lucide-react';
 import { authApi, radarApi, type Notificacao, type SessaoRito } from './lib/api';
 import { atendimentoWhatsappApi } from './lib/api-atendimento';
@@ -69,6 +70,7 @@ import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import { PaginaPedagio } from './pages/Pedagio';
+import { PaginaAdminEscritorios } from './pages/AdminEscritorios';
 import { MarcaRito } from './components/MarcaRito';
 import { CONTRIBUIDORES } from './lib/pedagio';
 import { marcarNotificacoes, notificacaoDaArea, useNotificacoes } from './lib/notificacoes-estado';
@@ -129,6 +131,8 @@ const MENU: ItemMenu[] = [
   { id: 'chat', rotulo: 'Chat da equipe', grupo: 'escritorio', icone: MessagesSquare, visivel: () => true },
   { id: 'pedagio', rotulo: 'Pedágio', grupo: 'escritorio', icone: HeartHandshake, visivel: () => CONTRIBUIDORES.length > 0 },
   { id: 'configuracoes', rotulo: 'Configurações', grupo: 'escritorio', icone: Settings, visivel: () => true },
+  // administrador da instalação (RITO_ADMIN_EMAILS): os escritórios clientes; a API confere de novo (api/src/admin.js)
+  { id: 'admin-escritorios', rotulo: 'Escritórios clientes', grupo: 'escritorio', icone: Building2, visivel: (s) => s.plataforma?.admin === true },
 ];
 
 // cargo (Recepcionista, Estagiário...): cada tela pertence a um módulo; sem "ver" no módulo, a tela some do menu e
@@ -1013,6 +1017,7 @@ export function App() {
               )}
               {secao === 'chat' && <PaginaChatEquipe sessao={sessao} onLidas={atualizarChat} />}
               {secao === 'pedagio' && <PaginaPedagio />}
+              {secao === 'admin-escritorios' && sessao.plataforma?.admin && <PaginaAdminEscritorios />}
               {secao === 'processos' && (
                 <PaginaProcessos
                   sessao={sessao}
