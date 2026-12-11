@@ -59,6 +59,9 @@ const fachada = {
   },
 };
 export const banco = () => fachada;
+// conexão para as migrações: sem o SET ROLE do DB_PAPEL (as migrações rodam com o dono das tabelas e podem precisar
+// criar o próprio papel da aplicação, que ainda não existe numa instalação nova)
+export const conexaoDeMigracao = () => (pool || abrirBanco()).connect();
 export const bancoAberto = () => pool !== null;
 
 // O papel efetivo da aplicação NÃO pode passar por cima da RLS (superusuário, BYPASSRLS ou dono das tabelas): senão

@@ -222,6 +222,48 @@ sudo cloudflared service install SEU_TOKEN
 
 Pronto: `https://painel.seuescritorio.com.br` abre o painel. O `cloudflared` sobe sozinho junto com o computador.
 
+### Opção C: no Easypanel (pela tela, sem terminal)
+
+O `Dockerfile` da raiz põe a API, o painel e o site num serviço só. O Easypanel constrói a imagem direto do GitHub,
+tira o HTTPS sozinho e guarda os arquivos num volume. As migrações rodam sozinhas e criam o papel `rito_app` no banco.
+
+1. **Banco:** num projeto do Easypanel, **+ Service › Postgres**, nome `rito-db` (versão 17 ou anterior). Copie o
+   endereço interno de conexão (`postgres://postgres:...@<projeto>_rito-db:5432/...`).
+2. **App:** no mesmo projeto, **+ Service › App**, nome `rito`.
+   - **Source:** GitHub, o seu repositório do Rito, branch `main`, caminho `/`.
+   - **Build:** Dockerfile, arquivo `Dockerfile`.
+   - **Mounts:** um **Volume** chamado `rito-dados` no caminho `/dados` (documentos, WhatsApp e backups ficam aí).
+   - **Domains:** o endereço do painel (ex.: `rito.seudominio.com.br`) na porta `3000`, com HTTPS.
+3. **Environment:** cole e preencha:
+
+```ini
+DATABASE_URL=postgres://postgres:SENHA@PROJETO_rito-db:5432/PROJETO
+RITO_URL_PUBLICA=https://rito.seudominio.com.br
+APP_TIMEZONE=America/Sao_Paulo
+# duas chaves longas e diferentes (gerador de senha, 40 caracteres); guarde a de backup fora do servidor
+RITO_CHAVE_SEGREDOS=
+RITO_CHAVE_BACKUP=
+RITO_BACKUP_DIARIO=03:00
+# e-mail do responsável pelo primeiro escritório (o que você vai criar no passo a passo)
+RITO_ADMIN_EMAILS=
+# "esqueci minha senha" (Resend)
+RESEND_API_KEY=
+RITO_EMAIL_REMETENTE=Rito <nao-responda@seudominio.com.br>
+# opcional: acompanhar processos pelo DataJud
+DATAJUD_API_KEY=
+```
+
+4. **DNS:** no painel do domínio, um registro **A** com o nome do subdomínio (ex.: `rito`) apontando para o IP do
+   servidor.
+5. **Deploy.** Quando o registro mostrar `Rito API em http://0.0.0.0:3000`, abra o endereço e siga para o passo 7.
+
+O Dockerfile já liga o modo produção, o proxy confiável (`TRUST_PROXY=1`), o cookie seguro, o `DB_PAPEL=rito_app` e
+um limite de memória enxuto (`NODE_OPTIONS=--max-old-space-size=384`, 5 conexões com o banco). Para atualizar, clique
+em **Deploy** de novo: o volume `/dados` e o banco continuam.
+
+O backup diário fica no mesmo servidor. Baixe uma cópia de `/dados/backups` de vez em quando, porque um backup que só
+existe no servidor some junto com ele.
+
 ## 7. Crie o escritório
 
 Abra `https://painel.seuescritorio.com.br`. Na primeira vez, o painel mostra o passo a passo para criar o escritório e a
