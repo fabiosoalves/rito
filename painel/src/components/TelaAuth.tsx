@@ -10,28 +10,51 @@ interface Props {
   onAutenticado: (sessao: SessaoRito) => void;
 }
 
+// link do e-mail de "esqueci minha senha": #/redefinir-senha?token=... (o token fica no fragmento, que não vai ao servidor)
+const tokenDoEndereco = () => window.location.hash.match(/^#\/redefinir-senha\?token=([A-Za-z0-9_-]{20,100})/)?.[1] ?? null;
+const limparEndereco = () => window.history.replaceState(null, '', window.location.pathname + window.location.search);
+
 export function TelaAuth({ onAutenticado }: Props) {
   const [estado, setEstado] = useState<{ primeira_conta: boolean } | null>(null);
+  const [token, setToken] = useState<string | null>(tokenDoEndereco);
+  const [aviso, setAviso] = useState<string | null>(null);
   useEffect(() => {
     authApi.estado().then(setEstado).catch(() => setEstado({ primeira_conta: false }));
   }, []);
+  const sairDaRedefinicao = (msg: string | null) => { limparEndereco(); setToken(null); setAviso(msg); };
 
   return (
     <div className="k-auth sl-palco k-pagina">
       {/* foto: colunata em preto e branco (Pexels 21263262, a mesma da landing; ver landing/CREDITOS.md) */}
       <img className="k-auth-foto" src="/entrada-colunas.webp" alt="" />
       <div className="k-auth-veu" />
-      {estado && (estado.primeira_conta ? <PrimeiraConta onAutenticado={onAutenticado} /> : <Entrar onAutenticado={onAutenticado} />)}
+      {token ? <RedefinirSenha token={token} onSair={sairDaRedefinicao} />
+        : estado && (estado.primeira_conta ? <PrimeiraConta onAutenticado={onAutenticado} /> : <Entrar onAutenticado={onAutenticado} aviso={aviso} />)}
     </div>
   );
 }
 
 // ---------- entrar ----------
-function Entrar({ onAutenticado }: Props) {
+function Entrar({ onAutenticado, aviso }: Props & { aviso?: string | null }) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [esqueci, setEsqueci] = useState(false);
+  const [enviado, setEnviado] = useState<string | null>(null);
+
+  async function pedirLink(e: FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setCarregando(true);
+    try {
+      setEnviado((await authApi.esqueci(email)).mensagem);
+    } catch (err) {
+      setErro(err instanceof ErroApi ? err.message : 'Não deu para pedir o link. Tente de novo.');
+    } finally {
+      setCarregando(false);
+    }
+  }
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -56,8 +79,33 @@ function Entrar({ onAutenticado }: Props) {
           <li><ShieldCheck className="w-4 h-4" strokeWidth={1.8} /><span><b>Cargos</b>cada um vê o que precisa</span></li>
         </ul>
       </Lateral>
+      {esqueci ? (
+        <form onSubmit={pedirLink} className="k-auth-form k-auth-cartao">
+          <h2>Esqueci minha senha</h2>
+          {enviado ? (
+            <p className="k-auth-nota" role="status">{enviado}</p>
+          ) : (
+            <>
+              <p className="k-auth-nota">Informe o e-mail do seu acesso. Enviamos um link para você criar uma senha nova.</p>
+              <label className="k-campo">
+                <span>E-mail</span>
+                <input className="k-input" type="email" required autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+              </label>
+              {erro && <div role="alert" className="k-auth-erro">{erro}</div>}
+              <button type="submit" disabled={carregando} className="k-botao k-botao-escuro k-auth-principal">
+                {carregando ? 'Enviando…' : 'Enviar link'}
+                {!carregando && <ArrowRight className="w-4 h-4" />}
+              </button>
+            </>
+          )}
+          <button type="button" className="k-botao" onClick={() => { setEsqueci(false); setEnviado(null); setErro(null); }}>
+            <ArrowLeft className="w-4 h-4" /> Voltar para entrar
+          </button>
+        </form>
+      ) : (
       <form onSubmit={enviar} className="k-auth-form k-auth-cartao">
         <h2>Entrar</h2>
+        {aviso && <p className="k-auth-nota" role="status">{aviso}</p>}
         <label className="k-campo">
           <span>E-mail</span>
           <input className="k-input" type="email" required autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -71,7 +119,69 @@ function Entrar({ onAutenticado }: Props) {
           {carregando ? 'Entrando…' : 'Entrar'}
           {!carregando && <ArrowRight className="w-4 h-4" />}
         </button>
+        <button type="button" className="k-botao" onClick={() => { setEsqueci(true); setErro(null); }}>
+          <KeyRound className="w-4 h-4" /> Esqueci minha senha
+        </button>
         <p className="k-auth-nota">Não tem acesso? Peça ao responsável do escritório para adicionar você em Equipe.</p>
+      </form>
+      )}
+    </div>
+  );
+}
+
+// ---------- senha nova pelo link do e-mail ----------
+function RedefinirSenha({ token, onSair }: { token: string; onSair: (aviso: string | null) => void }) {
+  const [senha, setSenha] = useState('');
+  const [senha2, setSenha2] = useState('');
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const tamanho = senha.length >= 8;
+  const misto = /[a-zA-Z]/.test(senha) && /\d/.test(senha);
+  const iguais = senha.length > 0 && senha === senha2;
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    if (!tamanho || !misto || !iguais) { setErro('Confira a senha: 8 caracteres ou mais, com letras e números, igual nos dois campos.'); return; }
+    setErro(null);
+    setCarregando(true);
+    try {
+      const r = await authApi.redefinir(token, senha);
+      onSair(r.mensagem);
+    } catch (err) {
+      setErro(err instanceof ErroApi ? err.message : 'Não deu para criar a senha. Tente de novo.');
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  return (
+    <div className="k-auth-palco">
+      <Lateral>
+        <h1>Crie a sua<br /><em>senha nova</em>.</h1>
+      </Lateral>
+      <form onSubmit={salvar} className="k-auth-form k-auth-cartao">
+        <h2>Senha nova</h2>
+        <label className="k-campo">
+          <span>Senha nova</span>
+          <input className="k-input" type="password" required autoComplete="new-password" autoFocus value={senha} onChange={(e) => setSenha(e.target.value)} />
+        </label>
+        <label className="k-campo">
+          <span>Repita a senha</span>
+          <input className="k-input" type="password" required autoComplete="new-password" value={senha2} onChange={(e) => setSenha2(e.target.value)} />
+        </label>
+        <div className="k-auth-regras">
+          <Regra ok={tamanho}>8 caracteres ou mais</Regra>
+          <Regra ok={misto}>letras e números</Regra>
+          <Regra ok={iguais}>as duas iguais</Regra>
+        </div>
+        {erro && <div role="alert" className="k-auth-erro">{erro}</div>}
+        <button type="submit" disabled={carregando} className="k-botao k-botao-escuro k-auth-principal">
+          {carregando ? 'Salvando…' : 'Salvar senha nova'}
+          {!carregando && <Check className="w-4 h-4" />}
+        </button>
+        <button type="button" className="k-botao" onClick={() => onSair(null)}>
+          <ArrowLeft className="w-4 h-4" /> Voltar para entrar
+        </button>
       </form>
     </div>
   );

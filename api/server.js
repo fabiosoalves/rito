@@ -57,6 +57,7 @@ import { cacheLigado, chaveCache, geracaoConta, gravarCache, invalidarConta, ler
 import { rotasDespesas } from './src/rotas-despesas.js';
 import { rotasCatalogos } from './src/rotas-catalogos.js';
 import { rotasAdmin } from './src/admin.js';
+import { rotasSenhaPublicas, rotasSenhaEquipe } from './src/senha.js';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ORIGENS = new Set(String(process.env.CORS_ORIGENS || '').split(',').map((s) => s.trim()).filter(Boolean));
@@ -77,7 +78,7 @@ function enviarHud(res, arquivo = 'index.html') {
   fs.createReadStream(path.join(PASTA, 'hud', arquivo)).on('error', () => res.destroy()).pipe(res);
 }
 
-const ROTAS_LOGADO = [rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
+const ROTAS_LOGADO = [rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasSenhaEquipe, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
 
 const LIMITE_UPLOAD_JSON = 8 * 1024 * 1024;
 // petição com anexos: até 15 MB de PDF (≈ 20 MB em base64), ver src/rotas-peticoes.js
@@ -136,6 +137,8 @@ function resumirParaAuditoria(caminho, metodo, dados) {
   }
   if (caminho === '/api/equipe' && metodo === 'POST') return { acao: 'equipe.criar', entidade: 'equipe', entidadeId: dados?.usuario?.id, depois: { usuario_id: dados?.usuario?.id, papel: dados?.usuario?.papel } };
   if (/^\/api\/equipe\/\d+$/.test(caminho) && metodo === 'PATCH') return { acao: 'equipe.alterar_permissao', entidade: 'equipe', entidadeId: dados?.usuario?.id, depois: { usuario_id: dados?.usuario?.id, papel: dados?.usuario?.papel, acesso_processos: dados?.usuario?.acesso_processos, ativo: dados?.usuario?.ativo } };
+  // senha provisória nova dada pelo responsável: só quem e quem fez (nunca a senha)
+  if (/^\/api\/equipe\/\d+\/senha$/.test(caminho) && metodo === 'POST') return { acao: 'equipe.redefinir_senha', entidade: 'equipe', entidadeId: dados?.usuario?.id };
   if (/^\/api\/equipe\/\d+\/processos$/.test(caminho) && metodo === 'PUT') return { acao: 'equipe.alterar_processos', entidade: 'equipe', entidadeId: caminho.split('/')[3] };
   if (caminho === '/api/ajustes' && metodo === 'PUT') return { acao: 'ajustes.alterar', entidade: 'ajustes' };
   // petição: só ids, situação e protocolo (nunca o conteúdo)
@@ -230,7 +233,7 @@ export async function tratar(req, res) {
       if (ehRotaPublicaEscrita) verificarLimiteEscritaPublico(req, caminho);
 
       const usuarioAntesSair = caminho === '/api/auth/sair' && req.method === 'POST' ? await usuarioDaRequisicao(req) : null;
-      const publica = (await rotasAuth(req, res, caminho, corpo)) || (await rotaContatoPublico(req, caminho, corpo));
+      const publica = (await rotasAuth(req, res, caminho, corpo)) || (await rotasSenhaPublicas(req, caminho, corpo)) || (await rotaContatoPublico(req, caminho, corpo));
       if (publica) {
         if (publica[0] >= 200 && publica[0] < 300) {
           if ((caminho === '/api/auth/entrar' || caminho === '/api/auth/cadastro') && publica[1]?.conta?.id) {

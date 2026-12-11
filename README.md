@@ -214,6 +214,14 @@ vira administrador, mesmo que outra pessoa use um e-mail da lista. Entrando com 
 
 Deixe `CADASTRO_ABERTO` vazio (ou `0`): assim os escritórios novos nascem só por essa tela.
 
+### Esqueci minha senha
+
+Na tela de entrada, **Esqueci minha senha** manda um link por e-mail para criar uma senha nova. O link vale 30 minutos
+e uma vez só, e a resposta é sempre a mesma, exista ou não o e-mail. O envio é pelo [Resend](https://resend.com):
+preencha `RESEND_API_KEY`, `RITO_EMAIL_REMETENTE` (com o domínio verificado no Resend) e `RITO_URL_PUBLICA` no
+`api/.env`. Sem isso, nenhum e-mail sai, e o responsável do escritório ainda cria uma senha provisória nova para alguém
+da equipe em **Pessoas e acessos** (botão da chave).
+
 ## Comandos disponíveis
 
 Na pasta **`api/`**:
