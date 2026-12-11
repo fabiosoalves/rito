@@ -202,8 +202,10 @@ Para ver o sistema cheio de dados de exemplo no computador: `npm run seed`, na p
 
 ### Vários escritórios na mesma instalação
 
-Quem oferece o Rito para vários escritórios põe o próprio e-mail em `RITO_ADMIN_EMAILS`, no `api/.env` (vários e-mails
-separados por vírgula), e reinicia a API. Entrando com esse e-mail, o menu **Escritório** ganha **Escritórios clientes**:
+Quem oferece o Rito para vários escritórios cria o primeiro escritório da instalação (o do passo a passo), põe o e-mail
+do responsável por ele em `RITO_ADMIN_EMAILS`, no `api/.env`, e reinicia a API. Só o responsável pelo primeiro escritório
+vira administrador, mesmo que outra pessoa use um e-mail da lista. Entrando com esse e-mail, o menu **Escritório** ganha
+**Escritórios clientes**:
 
 - **Novo escritório:** cria o escritório com o advogado responsável e mostra uma senha provisória, que ele troca em
   **Configurações › Minha conta**.
@@ -211,6 +213,14 @@ separados por vírgula), e reinicia a API. Entrando com esse e-mail, o menu **Es
   apagado.
 
 Deixe `CADASTRO_ABERTO` vazio (ou `0`): assim os escritórios novos nascem só por essa tela.
+
+### Esqueci minha senha
+
+Na tela de entrada, **Esqueci minha senha** manda um link por e-mail para criar uma senha nova. O link vale 30 minutos
+e uma vez só, e a resposta é sempre a mesma, exista ou não o e-mail. O envio é pelo [Resend](https://resend.com):
+preencha `RESEND_API_KEY`, `RITO_EMAIL_REMETENTE` (com o domínio verificado no Resend) e `RITO_URL_PUBLICA` no
+`api/.env`. Sem isso, nenhum e-mail sai, e o responsável do escritório ainda cria uma senha provisória nova para alguém
+da equipe em **Pessoas e acessos** (botão da chave).
 
 ## Comandos disponíveis
 

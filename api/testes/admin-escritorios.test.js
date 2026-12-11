@@ -114,6 +114,10 @@ test('escritórios clientes: o administrador cria, suspende e reativa; o resto n
   assert.match(barrado.dados.erro, /suspenso/);
   const senhaErrada = await req('POST', '/api/auth/entrar', { corpo: { email: 'beto@cliente.test', senha: 'SenhaErrada999' } });
   assert.equal(senhaErrada.status, 401, 'senha errada não revela que o escritório existe');
+  // WhatsApp por QR ainda ligado: a mensagem que chega ao escritório suspenso é ignorada (nada gravado nem respondido)
+  const { receber } = await import('../src/atendimento.js');
+  const msg = await receber(clienteId, { jid: '5521977770001@s.whatsapp.net', numero: '5521977770001', nome: 'Contato Exemplo', texto: 'Oi, preciso de um advogado' });
+  assert.deepEqual(msg, { ignorada: true, motivo: 'escritorio_suspenso' });
 
   // reativado: entra de novo com a mesma senha
   const reat = await req('PATCH', `/api/admin/escritorios/${clienteId}`, { cookie: adm.cookie, corpo: { ativo: true } });
@@ -124,6 +128,15 @@ test('escritórios clientes: o administrador cria, suspende e reativa; o resto n
   const tok = await req('POST', '/api/tokens', { cookie: adm.cookie, corpo: { nome: 'Teste', escopo: 'escrita' } });
   assert.equal(tok.status, 201, JSON.stringify(tok.dados));
   assert.equal((await req('GET', '/api/admin/escritorios', { bearer: tok.dados.token })).status, 403);
+
+  // e-mail da lista não basta: quem é de outro escritório e troca o próprio e-mail para um endereço livre da lista
+  // continua sem acesso (administrador é só o responsável pelo primeiro escritório)
+  const beto2 = await req('POST', '/api/auth/entrar', { corpo: { email: 'beto@cliente.test', senha: novo.dados.senha_provisoria } });
+  const troca = await req('PATCH', '/api/eu', { cookie: beto2.cookie, corpo: { email: 'outro@plataforma.test', senha_atual: novo.dados.senha_provisoria } });
+  assert.equal(troca.status, 200, JSON.stringify(troca.dados));
+  assert.equal(troca.dados.plataforma.admin, false);
+  assert.equal((await req('GET', '/api/admin/escritorios', { cookie: beto2.cookie })).status, 403);
+  assert.equal((await req('PATCH', `/api/admin/escritorios/${adm.dados.conta.id}`, { cookie: beto2.cookie, corpo: { ativo: false } })).status, 403);
 
   // tudo fica na auditoria do escritório do administrador
   const aud = await req('GET', '/api/auditoria', { cookie: adm.cookie });

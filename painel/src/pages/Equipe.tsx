@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Check, Copy, Plus, Shield, UserCheck, UserX, X } from 'lucide-react';
+import { AlertTriangle, Check, Copy, KeyRound, Plus, Shield, UserCheck, UserX, X } from 'lucide-react';
 import { cargosApi, equipeApi, ErroApi, type Cargo, type MembroEquipe } from '../lib/api';
 import { iniciais, tomAvatar } from '../lib/format';
 
@@ -18,7 +18,8 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
   const [oab, setOab] = useState('');
   const [erroModal, setErroModal] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const [criadoRecente, setCriadoRecente] = useState<{ nome: string; email: string; senha: string } | null>(null);
+  const [criadoRecente, setCriadoRecente] = useState<{ nome: string; email: string; senha: string; titulo?: string } | null>(null);
+  const [confirmarSenha, setConfirmarSenha] = useState<number | null>(null);
   const [copiado, setCopiado] = useState(false);
 
   const [cargos, setCargos] = useState<Cargo[]>([]);
@@ -73,6 +74,20 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
     }
   }
 
+  // senha provisória nova (a pessoa esqueceu a senha): derruba as sessões dela; a senha aparece uma vez só
+  async function novaSenha(m: MembroEquipe) {
+    setErro(null);
+    try {
+      const r = await equipeApi.redefinirSenha(m.id);
+      setConfirmarSenha(null);
+      setCopiado(false);
+      setCriadoRecente({ nome: r.usuario.nome, email: r.usuario.email, senha: r.senha_provisoria, titulo: `Senha nova para ${r.usuario.nome}` });
+    } catch (err) {
+      setConfirmarSenha(null);
+      setErro(err instanceof ErroApi ? err.message : 'Não foi possível criar a senha nova.');
+    }
+  }
+
   async function alternarAtivo(m: MembroEquipe) {
     try {
       await equipeApi.atualizar(m.id, { ativo: !m.ativo });
@@ -111,7 +126,7 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
         <div className="card-superficie rounded-[24px] p-5 bg-[#dff2ea]/60 border-[#bde3d3] space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-[#174f3d]">
-              Conta criada para {criadoRecente.nome} — copie a senha provisória agora (ela não aparece de novo)
+              {criadoRecente.titulo ?? `Conta criada para ${criadoRecente.nome}`} — copie a senha provisória agora (ela não aparece de novo)
             </span>
             <button type="button" onClick={() => setCriadoRecente(null)} className="cursor-pointer">
               <X className="w-4 h-4 text-[#174f3d]" />
@@ -207,6 +222,26 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
                       {m.acesso_processos === 'todos' ? 'Restringir' : 'Liberar todos'}
                     </button>
                   )}
+                  {m.ativo && (confirmarSenha === m.id ? (
+                    <button
+                      type="button"
+                      onClick={() => void novaSenha(m)}
+                      onBlur={() => setConfirmarSenha(null)}
+                      className="rounded-full bg-[#1c2026] text-white px-2.5 py-1 text-[11px] font-medium cursor-pointer"
+                    >
+                      Confirmar senha nova
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmarSenha(m.id)}
+                      title="Criar senha provisória nova (a pessoa esqueceu a senha)"
+                      aria-label={`Criar senha nova para ${m.nome}`}
+                      className="p-1.5 rounded-full border border-black/10 text-neutral-500 hover:text-neutral-400 cursor-pointer"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                    </button>
+                  ))}
                   <button
                     type="button"
                     onClick={() => void alternarAtivo(m)}

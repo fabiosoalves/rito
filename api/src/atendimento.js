@@ -136,6 +136,9 @@ const automaticasNaHora = (conversaId) => linha(`SELECT count(*) FILTER (WHERE a
 // numeroId: por qual número do escritório chegou (src/wa-numeros.js); null = o número principal (Conexões)
 export async function receber(contaId, { jid, numero = null, nome = null, texto, waId = null, canal = 'whatsapp' }, { fetchFn, numeroId = null } = {}) {
   return comConta(contaId, async () => {
+    // escritório suspenso pelo administrador da instalação: a sessão por QR pode continuar ligada, mas nada é gravado
+    // nem respondido (nem assistente, nem IA)
+    if (!(await linha('SELECT ativo FROM contas WHERE id = conta_atual()'))?.ativo) return { ignorada: true, motivo: 'escritorio_suspenso' };
     if (waId && await linha('SELECT 1 FROM wa_mensagens WHERE wa_id = $1', [waId])) return { duplicada: true };
     // Registro numa transação: o upsert trava a linha da conversa até o COMMIT, então duas primeiras mensagens
     // simultâneas do mesmo número entram uma depois da outra (antes, cada uma criava o seu lead). O envio da resposta

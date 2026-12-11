@@ -539,6 +539,10 @@ export const authApi = {
     oab?: string;
   }) => api<SessaoRito>('/api/auth/cadastro', { method: 'POST', body: dados }).then((s) => { esquecerEquipe(); return s; }),
   sair: () => api<{ ok: boolean }>('/api/auth/sair', { method: 'POST', body: {} }).finally(esquecerEquipe),
+  /** "Esqueci minha senha": a resposta é sempre a mesma (não revela quem tem conta) */
+  esqueci: (email: string) => api<{ ok: boolean; mensagem: string }>('/api/auth/esqueci', { method: 'POST', body: { email } }),
+  /** senha nova pelo link do e-mail (o token vem do endereço #/redefinir-senha?token=...) */
+  redefinir: (token: string, senha: string) => api<{ ok: boolean; mensagem: string }>('/api/auth/redefinir', { method: 'POST', body: { token, senha } }),
 };
 
 export type Notificacao = ItemRadar & { chave: string; lida: boolean };
@@ -735,6 +739,9 @@ export const adminApi = {
 };
 
 export const equipeApi = {
+  /** responsável: senha provisória nova para alguém da equipe (derruba as sessões dela) */
+  redefinirSenha: (id: number) =>
+    api<{ usuario: { id: number; nome: string; email: string }; senha_provisoria: string }>(`/api/equipe/${id}/senha`, { method: 'POST', body: {} }),
   listar: () => api<{ equipe: MembroEquipe[] }>('/api/equipe'),
   criar: (dados: {
     nome: string;
