@@ -56,6 +56,7 @@ import { rotasFaturas } from './src/rotas-faturas.js';
 import { cacheLigado, chaveCache, geracaoConta, gravarCache, invalidarConta, lerCache, ttlDaRota } from './src/cache.js';
 import { rotasDespesas } from './src/rotas-despesas.js';
 import { rotasCatalogos } from './src/rotas-catalogos.js';
+import { rotasAdmin } from './src/admin.js';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ORIGENS = new Set(String(process.env.CORS_ORIGENS || '').split(',').map((s) => s.trim()).filter(Boolean));
@@ -281,6 +282,11 @@ export async function tratar(req, res) {
     }
     // mídia do WhatsApp: até 16 MB de arquivo (≈ 22 MB em base64); o resto, o limite comum de upload
     const corpoFinal = ehUploadDoc ? await lerJson(req, MIDIA_WA.test(caminho) ? 23 * 1024 * 1024 : caminho === '/api/acervo' ? 9 * 1024 * 1024 : PETICAO_NOVA.test(caminho) || PETICAO_EDITAR.test(caminho) ? 22 * 1024 * 1024 : LIMITE_UPLOAD_JSON) : corpo;
+    // escritórios clientes (administrador da instalação, src/admin.js): fora do escritório, do cargo e do cache
+    if (caminho === '/api/admin' || caminho.startsWith('/api/admin/')) {
+      const r = await rotasAdmin(req, caminho, corpoFinal, u);
+      return enviar(res, r[0], r[1]);
+    }
     const ctxProcessos = contextoProcessos(u);
     // cargo (src/cargos.js): confere módulo, ação e alcance ANTES das rotas e do cache; o cargo só restringe o papel
     u.cargo = await cargoDoUsuario(u);

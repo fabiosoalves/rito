@@ -69,13 +69,20 @@ export function validarSenha(s) {
   if (!/[a-zA-Z]/.test(s) || !/\d/.test(s)) falha(400, 'Use letras e números na senha.');
   return s;
 }
-const senhaProvisoria = () => `${crypto.randomBytes(6).toString('base64url').replace(/[^a-zA-Z]/g, 'x')}${10 + crypto.randomInt(90)}`;
+export const senhaProvisoria = () => `${crypto.randomBytes(6).toString('base64url').replace(/[^a-zA-Z]/g, 'x')}${10 + crypto.randomInt(90)}`;
 const limparEmail = (e) => String(e || '').trim().toLowerCase();
 function email(v) {
   const e = limparEmail(v);
   if (!e || e.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) falha(400, 'E-mail inválido.');
   return e;
 }
+export const validarEmail = email;
+
+// Administrador da instalação (quem vende e cuida do Rito para vários escritórios, ex.: a Nexium): os e-mails em
+// RITO_ADMIN_EMAILS no .env (separados por vírgula). Ele entra com o login normal da conta dele e ganha a tela
+// "Escritórios clientes". Fica no .env, não no banco: ninguém se promove a administrador pela API. Token de API não conta.
+const adminsDaInstalacao = () => new Set(String(process.env.RITO_ADMIN_EMAILS || '').split(',').map(limparEmail).filter(Boolean));
+export const ehAdminPlataforma = (u) => !!u && !u.via_token && adminsDaInstalacao().has(limparEmail(u.email));
 
 // ---------- limite de tentativas (memória) ----------
 const tentativas = new Map(); // chave → { n, ate }
@@ -165,6 +172,8 @@ const publico = (u) => ({
     faturamento: u.papel === 'dono' ? ['aprovar_horas', 'aprovar_horas_todos', 'faturar', 'gerir_cobranca'] : (u.permissoes_extras || []) },
   // cargo (src/cargos.js): o painel usa para esconder telas; a API confere de novo em cada requisição
   cargo: u.cargo ? { id: u.cargo.id, nome: u.cargo.nome, cor: u.cargo.cor, nivel: u.cargo.nivel, permissoes: u.cargo.permissoes } : null,
+  // administrador da instalação (RITO_ADMIN_EMAILS): o painel mostra "Escritórios clientes"; a API confere de novo
+  plataforma: { admin: ehAdminPlataforma(u) },
 });
 
 const comPerfil = (p, extra) => ({ ...p, usuario: { ...p.usuario, telefone: extra?.telefone || null, foto: extra?.foto || null } });
@@ -224,10 +233,12 @@ export async function rotasAuth(req, res, caminho, corpo) {
     if (excedeu(`login-ip:${ipDe(req)}`, 30, 15) || excedeu(`login-email-ip:${mail}:${ipDe(req)}`, 8, 15) || excedeu(`login-email:${mail}`, 60, 15)) {
       falha(429, 'Muitas tentativas. Espere alguns minutos e tente de novo.');
     }
-    const u = (await banco().query(`SELECT u.*, c.nome AS conta_nome FROM usuarios u JOIN contas c ON c.id = u.conta_id
-      WHERE lower(u.email) = $1 AND u.ativo AND c.ativo`, [mail])).rows[0];
+    const u = (await banco().query(`SELECT u.*, c.nome AS conta_nome, c.ativo AS conta_ativa FROM usuarios u JOIN contas c ON c.id = u.conta_id
+      WHERE lower(u.email) = $1 AND u.ativo`, [mail])).rows[0];
     const ok = await conferirSenha(senha, u?.senha_hash || await HASH_FALSO());
     if (!u || !ok) falha(401, 'E-mail ou senha incorretos.');
+    // escritório suspenso pelo administrador da instalação: só avisa depois da senha certa (não revela quem tem conta)
+    if (!u.conta_ativa) falha(403, 'O acesso deste escritório está suspenso. Fale com o suporte.');
     limparTentativas(`login-email-ip:${mail}:${ipDe(req)}`);
     await criarSessao(res, u.id, req);
     u.cargo = await (await import('./cargos.js')).cargoDoUsuario(u);

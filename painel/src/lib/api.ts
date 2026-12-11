@@ -29,6 +29,8 @@ export interface SessaoRito {
   };
   /** cargo da pessoa (Recepcionista, Estagiário...): o painel esconde telas; a API confere de novo */
   cargo?: { id: number; nome: string; cor: string; nivel: number; permissoes: PermissoesCargo } | null;
+  /** administrador da instalação (RITO_ADMIN_EMAILS no .env da API): vê "Escritórios clientes" */
+  plataforma?: { admin: boolean };
 }
 
 export type AcaoCargo = 'ver' | 'criar' | 'editar' | 'apagar';
@@ -711,6 +713,25 @@ export const documentosApi = {
       `/api/documentos-pendentes/${id}/cobrar`,
       { method: 'POST', body: {} },
     ),
+};
+
+// Escritórios clientes (administrador da instalação; api/src/admin.js)
+export interface EscritorioCliente {
+  id: number;
+  nome: string;
+  ativo: boolean;
+  criado_em: string;
+  pessoas: number;
+  ultimo_acesso: string | null;
+  responsavel_nome: string | null;
+  responsavel_email: string | null;
+}
+export const adminApi = {
+  listar: () => api<{ escritorios: EscritorioCliente[]; cadastro_publico: boolean; meu_escritorio: number }>('/api/admin/escritorios'),
+  criar: (dados: { escritorio: string; nome: string; email: string; oab?: string }) =>
+    api<{ escritorio: EscritorioCliente; senha_provisoria: string }>('/api/admin/escritorios', { method: 'POST', body: dados }),
+  ativo: (id: number, ativo: boolean) =>
+    api<{ escritorio: EscritorioCliente }>(`/api/admin/escritorios/${id}`, { method: 'PATCH', body: { ativo } }),
 };
 
 export const equipeApi = {

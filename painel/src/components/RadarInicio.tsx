@@ -71,7 +71,8 @@ export type SecaoDestino =
   | 'relatorios'
   | 'cargos'
   | 'chat'
-  | 'pedagio';
+  | 'pedagio'
+  | 'admin-escritorios';
 
 interface Props {
   sessao: SessaoRito;
