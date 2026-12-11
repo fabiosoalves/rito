@@ -313,6 +313,8 @@ export async function rotasConta(req, caminho, corpo, u) {
     }
     if (escritorio) await query('UPDATE contas SET nome = $2 WHERE id = $1', [u.conta_id, escritorio]);
     if (trocouEmail) {
+      // link de "esqueci minha senha" pedido antes da troca deixa de valer (a caixa antiga não redefine mais)
+      await query('DELETE FROM senha_redefinicoes WHERE usuario_id = $1 AND usado_em IS NULL', [u.id]);
       await query('DELETE FROM sessoes WHERE usuario_id = $1 AND id <> $2', [u.id, u.sessao]);
       await query('UPDATE tokens_api SET revogado_em = now() WHERE usuario_id = $1 AND revogado_em IS NULL', [u.id]);
     }
@@ -417,6 +419,8 @@ export async function rotasConta(req, caminho, corpo, u) {
     if (!(await conferirSenha(typeof corpo.atual === 'string' ? corpo.atual : '', atual.senha_hash))) falha(400, 'Senha atual incorreta.');
     const nova = validarSenha(corpo.nova);
     await query('UPDATE usuarios SET senha_hash = $2 WHERE id = $1', [u.id, await hashSenha(nova)]);
+    // link de "esqueci minha senha" pedido antes da troca deixa de valer
+    await query('DELETE FROM senha_redefinicoes WHERE usuario_id = $1 AND usado_em IS NULL', [u.id]);
     // derruba as outras sessões e revoga os tokens de API (quem tinha a senha antiga, ou um token vazado, sai)
     await query('DELETE FROM sessoes WHERE usuario_id = $1 AND id <> $2', [u.id, u.sessao]);
     await query('UPDATE tokens_api SET revogado_em = now() WHERE usuario_id = $1 AND revogado_em IS NULL', [u.id]);

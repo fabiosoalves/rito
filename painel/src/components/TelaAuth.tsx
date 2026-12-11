@@ -13,15 +13,18 @@ interface Props {
 // link do e-mail de "esqueci minha senha": #/redefinir-senha?token=... (o token fica no fragmento, que não vai ao servidor)
 const tokenDoEndereco = () => window.location.hash.match(/^#\/redefinir-senha\?token=([A-Za-z0-9_-]{20,100})/)?.[1] ?? null;
 const limparEndereco = () => window.history.replaceState(null, '', window.location.pathname + window.location.search);
+// lido quando o painel carrega: o App troca o endereço para #radar antes de esta tela aparecer (enquanto confere a
+// sessão), então o token é guardado aqui, antes disso, e esquecido depois de usado (sair e voltar não reabre a tela)
+let tokenPendente = tokenDoEndereco();
 
 export function TelaAuth({ onAutenticado }: Props) {
   const [estado, setEstado] = useState<{ primeira_conta: boolean } | null>(null);
-  const [token, setToken] = useState<string | null>(tokenDoEndereco);
+  const [token, setToken] = useState<string | null>(() => tokenPendente);
   const [aviso, setAviso] = useState<string | null>(null);
   useEffect(() => {
     authApi.estado().then(setEstado).catch(() => setEstado({ primeira_conta: false }));
   }, []);
-  const sairDaRedefinicao = (msg: string | null) => { limparEndereco(); setToken(null); setAviso(msg); };
+  const sairDaRedefinicao = (msg: string | null) => { tokenPendente = null; limparEndereco(); setToken(null); setAviso(msg); };
 
   return (
     <div className="k-auth sl-palco k-pagina">

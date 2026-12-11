@@ -125,17 +125,29 @@ test('esqueci minha senha: link por e-mail, uso único, validade curta e sem rev
   assert.equal((await req('POST', '/api/auth/redefinir', { corpo: { token: segundo, senha: 'SenhaNova456' } })).status, 400);
   assert.equal((await req('POST', '/api/auth/entrar', { corpo: { email: 'dora@senha.test', senha: 'SenhaForte123' } })).status, 200);
 
+  // trocar a senha (ou o e-mail) em Minha conta cancela o link pedido antes
+  const caioLogado = await req('POST', '/api/auth/entrar', { corpo: { email: 'caio@senha.test', senha: 'SenhaNova456' } });
+  await req('POST', '/api/auth/esqueci', { corpo: { email: 'caio@senha.test' } });
+  const antesDaTroca = tokenDo(await esperarEmail(4));
+  assert.equal((await req('POST', '/api/eu/senha', { cookie: caioLogado.cookie, corpo: { atual: 'SenhaNova456', nova: 'SenhaNova789' } })).status, 200);
+  assert.equal((await req('POST', '/api/auth/redefinir', { corpo: { token: antesDaTroca, senha: 'OutraSenha321' } })).status, 400);
+  await req('POST', '/api/auth/esqueci', { corpo: { email: 'caio@senha.test' } });
+  const antesDoEmail = tokenDo(await esperarEmail(5));
+  assert.equal((await req('PATCH', '/api/eu', { cookie: caioLogado.cookie, corpo: { email: 'caio.novo@senha.test', senha_atual: 'SenhaNova789' } })).status, 200);
+  assert.equal((await req('POST', '/api/auth/redefinir', { corpo: { token: antesDoEmail, senha: 'OutraSenha321' } })).status, 400);
+  assert.equal((await req('PATCH', '/api/eu', { cookie: caioLogado.cookie, corpo: { email: 'caio@senha.test', senha_atual: 'SenhaNova789' } })).status, 200);
+
   // sem a chave do Resend: responde igual, não envia e não quebra
   delete process.env.RESEND_API_KEY;
   assert.equal((await req('POST', '/api/auth/esqueci', { corpo: { email: 'dora@senha.test' } })).status, 200);
   await new Promise((ok) => setTimeout(ok, 300));
-  assert.equal(emails.length, 3);
+  assert.equal(emails.length, 5);
   process.env.RESEND_API_KEY = 'chave-falsa-de-teste';
 });
 
 test('o responsável dá uma senha provisória nova a alguém da equipe', async () => {
   const dona = await req('POST', '/api/auth/entrar', { corpo: { email: 'dora@senha.test', senha: 'SenhaForte123' } });
-  const caio = await req('POST', '/api/auth/entrar', { corpo: { email: 'caio@senha.test', senha: 'SenhaNova456' } });
+  const caio = await req('POST', '/api/auth/entrar', { corpo: { email: 'caio@senha.test', senha: 'SenhaNova789' } });
   const eqp = (await req('GET', '/api/equipe', { cookie: dona.cookie })).dados.equipe;
   const idCaio = eqp.find((p) => p.email === 'caio@senha.test').id;
 
@@ -143,7 +155,7 @@ test('o responsável dá uma senha provisória nova a alguém da equipe', async 
   assert.equal(r.status, 200, JSON.stringify(r.dados));
   assert.match(r.dados.senha_provisoria, /^[A-Za-z]+\d{2}$/);
   assert.equal((await req('GET', '/api/eu', { cookie: caio.cookie })).status, 401, 'a sessão antiga cai');
-  assert.equal((await req('POST', '/api/auth/entrar', { corpo: { email: 'caio@senha.test', senha: 'SenhaNova456' } })).status, 401);
+  assert.equal((await req('POST', '/api/auth/entrar', { corpo: { email: 'caio@senha.test', senha: 'SenhaNova789' } })).status, 401);
   const caio2 = await req('POST', '/api/auth/entrar', { corpo: { email: 'caio@senha.test', senha: r.dados.senha_provisoria } });
   assert.equal(caio2.status, 200);
 
