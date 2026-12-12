@@ -35,7 +35,7 @@ import {
   UserPlus,
   BadgeCheck,
   MessagesSquare,
-  HeartHandshake,
+  Info,
   Building2,
 } from 'lucide-react';
 import { authApi, radarApi, type Notificacao, type SessaoRito } from './lib/api';
@@ -69,10 +69,9 @@ import { PaginaFinanceiro, type AcaoFin, type FiltroFin } from './pages/Financei
 import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
-import { PaginaPedagio } from './pages/Pedagio';
+import { PaginaSobre } from './pages/Sobre';
 import { PaginaAdminEscritorios } from './pages/AdminEscritorios';
 import { MarcaRito } from './components/MarcaRito';
-import { CONTRIBUIDORES } from './lib/pedagio';
 import { marcarNotificacoes, notificacaoDaArea, useNotificacoes } from './lib/notificacoes-estado';
 import { cargoPode, chatApi, type ModuloCargo } from './lib/api';
 
@@ -129,10 +128,11 @@ const MENU: ItemMenu[] = [
   { id: 'cargos', rotulo: 'Cargos', grupo: 'escritorio', icone: BadgeCheck, visivel: (s) => s.permissoes.admin },
   { id: 'auditoria', rotulo: 'Auditoria', grupo: 'escritorio', icone: ShieldCheck, visivel: (s) => s.permissoes.admin },
   { id: 'chat', rotulo: 'Chat da equipe', grupo: 'escritorio', icone: MessagesSquare, visivel: () => true },
-  { id: 'pedagio', rotulo: 'Pedágio', grupo: 'escritorio', icone: HeartHandshake, visivel: () => CONTRIBUIDORES.length > 0 },
   { id: 'configuracoes', rotulo: 'Configurações', grupo: 'escritorio', icone: Settings, visivel: () => true },
   // administrador da instalação (RITO_ADMIN_EMAILS): os escritórios clientes; a API confere de novo (api/src/admin.js)
   { id: 'admin-escritorios', rotulo: 'Escritórios clientes', grupo: 'escritorio', icone: Building2, visivel: (s) => s.plataforma?.admin === true },
+  // crédito da licença MIT, no fim do menu
+  { id: 'sobre', rotulo: 'Sobre o Rito', grupo: 'escritorio', icone: Info, visivel: () => true },
 ];
 
 // cargo (Recepcionista, Estagiário...): cada tela pertence a um módulo; sem "ver" no módulo, a tela some do menu e
@@ -1016,7 +1016,7 @@ export function App() {
                 <PaginaEquipeArea sessao={sessao} secao={secao as 'equipes' | 'equipe' | 'auditoria' | 'cargos'} />
               )}
               {secao === 'chat' && <PaginaChatEquipe sessao={sessao} onLidas={atualizarChat} />}
-              {secao === 'pedagio' && <PaginaPedagio />}
+              {secao === 'sobre' && <PaginaSobre />}
               {secao === 'admin-escritorios' && sessao.plataforma?.admin && <PaginaAdminEscritorios />}
               {secao === 'processos' && (
                 <PaginaProcessos

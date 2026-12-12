@@ -65,7 +65,7 @@ Diga o que mudou, por quê e como testar. Um PR por assunto. Alguém revisa, pod
 
 ## Crédito
 
-Quem tem PR aceito entra na lista "Quem fez o Rito" do [README](README.md) e no Pedágio do painel. Mande o seu @ do X no PR.
+Quem tem PR aceito entra na lista "Quem fez o Rito" do [README](README.md) e na tela "Sobre o Rito" do painel. Mande o seu @ do X no PR.
 
 ## Licença das contribuições
 

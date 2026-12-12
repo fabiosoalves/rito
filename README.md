@@ -40,7 +40,7 @@ Prazos, processos, clientes, WhatsApp, agenda e financeiro num lugar só, com o 
 
 ## 🚧 Pedágio
 
-O Rito é grátis. O pedágio não custa nada: é seguir quem fez. Dentro do painel, a página **Pedágio** tem os mesmos botões.
+O Rito é grátis. O pedágio não custa nada: é seguir quem fez. Dentro do painel, a tela **Sobre o Rito** traz a licença e o crédito de quem fez, sem pedir nada a quem usa.
 
 - [ ] [Seguir o @mongarde_ no X](https://x.com/mongarde_)
 - [ ] [Seguir o @ulyssesvercosa no X](https://x.com/ulyssesvercosa)
@@ -194,8 +194,7 @@ cd ../painel && npm ci && npm run build
 Na primeira vez que abre, o painel mostra o passo a passo, e a criação da conta já faz parte dele:
 
 1. **Escritório**, **Você** e **Acesso:** os dados do escritório e a conta do responsável, com e-mail e senha forte.
-2. **Quem fez o Rito:** o pedágio, com o botão de seguir a galera.
-3. **Revisar** e entrar. Depois disso, o cadastro público se fecha; a equipe você cadastra em **Escritório › Equipe**,
+2. **Revisar** e entrar. Depois disso, o cadastro público se fecha; a equipe você cadastra em **Escritório › Equipe**,
    cada um com o seu cargo.
 
 Para ver o sistema cheio de dados de exemplo no computador: `npm run seed`, na pasta `api`.
